@@ -1,6 +1,6 @@
 package returnapp.dev.demo_cad.entity;
 
-import returnapp.dev.demo_cad.dto.UserDto;
+import returnapp.dev.demo_cad.dto.UserRecordDto;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbAttribute;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbPartitionKey;
@@ -17,7 +17,7 @@ public class UserEntity {
     private String email;
     private Instant createdAt;
 
-    public static UserEntity userEntity(UserDto dto) {
+    public static UserEntity userEntity(UserRecordDto dto) {
         var entity = new UserEntity();
         entity.setId(UUID.randomUUID());
         entity.setName(dto.name());

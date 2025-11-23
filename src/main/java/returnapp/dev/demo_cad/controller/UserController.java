@@ -1,6 +1,5 @@
 package returnapp.dev.demo_cad.controller;
 
-import io.awspring.cloud.dynamodb.DynamoDbTemplate;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -10,61 +9,59 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import returnapp.dev.demo_cad.dto.UserDto;
+import returnapp.dev.demo_cad.dto.UserRecordDto;
 import returnapp.dev.demo_cad.entity.UserEntity;
-import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedClient;
-import software.amazon.awssdk.enhanced.dynamodb.DynamoDbTable;
-import software.amazon.awssdk.enhanced.dynamodb.Key;
-import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
+import returnapp.dev.demo_cad.service.UserService;
 
 import java.util.List;
-import java.util.stream.StreamSupport;
 
 @RestController
 @RequestMapping("/v1/users")
 public class UserController {
 
-    private DynamoDbTemplate dynamoDbTemplate;
-    private final DynamoDbEnhancedClient enhancedClient;
+    private final UserService userService;
 
-    public UserController(DynamoDbTemplate dynamoDbTemplate, DynamoDbEnhancedClient enhancedClient) {
-        this.dynamoDbTemplate = dynamoDbTemplate;
-        this.enhancedClient = enhancedClient;
+    public UserController(UserService userService) {
+        this.userService = userService;
     }
 
     @PostMapping("/user")
-    public ResponseEntity<Void> createUser(@RequestBody UserDto userDto) {
-        var user = UserEntity.userEntity(userDto);
-        dynamoDbTemplate.save(user);
+    public ResponseEntity<Void> createUser(@RequestBody UserRecordDto userRecordDto) {
+
+        if (userRecordDto == null) {
+            return ResponseEntity.badRequest().build();
+        }
+        userService.createUser(userRecordDto);
         return ResponseEntity.ok().build();
     }
 
-    @GetMapping("/user/{userId}")
-    public ResponseEntity<UserEntity> getUser(@PathVariable("userId") String userId) {
+    @GetMapping("/user/{userId}/{userEmail}")
+    public ResponseEntity<UserEntity> getUser(@PathVariable("userId") String userId,
+                                              @PathVariable("userEmail") String userEmail) {
 
-        var user = dynamoDbTemplate.load(Key.builder().partitionValue(userId).build(), UserEntity.class);
+        if (userId == null || userEmail == null) {
+            ResponseEntity.badRequest().build();
+        }
+        var user = userService.getUser(userId,userEmail);
         return ResponseEntity.ok(user);
     }
 
     @GetMapping
-    public ResponseEntity<List<UserEntity>> getUser() {
+    public ResponseEntity<List<UserEntity>> getAllUsers() {
 
-        DynamoDbTable<UserEntity> userTable = enhancedClient.table("user_entity", TableSchema.fromBean(UserEntity.class));
-
-        Iterable<UserEntity> users = userTable.scan().items();
-
-        return ResponseEntity.ok(StreamSupport.stream(users.spliterator(), false).toList());
+        var users = userService.listAllUsers();
+        return ResponseEntity.ok(users);
     }
 
-    @PutMapping("/user/{userId}")
-    public ResponseEntity<Void> updateUser(@PathVariable("userId") String userId, @RequestBody UserDto dto) {
+    @PutMapping("/user/{userId}/{userEmail}")
+    public ResponseEntity<Void> updateUser(@PathVariable("userId") String userId,
+                                           @PathVariable("userEmail") String userEmail,
+                                           @RequestBody UserRecordDto userRecordDto) {
 
-        var user = dynamoDbTemplate.load(Key.builder().partitionValue(userId).build(), UserEntity.class);
-        if (user == null) {
-            return ResponseEntity.notFound().build();
+        if (userId == null || userRecordDto == null) {
+            return ResponseEntity.badRequest().build();
         }
-        user.setEmail(dto.email());
-        dynamoDbTemplate.save(user);
+        userService.updateUser(userId, userEmail, userRecordDto);
         return ResponseEntity.noContent().build();
     }
 
@@ -73,21 +70,7 @@ public class UserController {
             @PathVariable String id,
             @PathVariable String email) {
 
-        var table = enhancedClient.table("user_entity", TableSchema.fromBean(UserEntity.class));
-
-        var key = Key.builder()
-                .partitionValue(id)
-                .sortValue(email)
-                .build();
-
-        var existing = table.getItem(key);
-
-        if (existing == null) {
-            return ResponseEntity.notFound().build();
-        }
-
-        table.deleteItem(key);
-
+        userService.deleteUser(id, email);
         return ResponseEntity.noContent().build();
     }
 }
